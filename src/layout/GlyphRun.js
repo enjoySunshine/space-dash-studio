@@ -103,8 +103,13 @@ export default class GlyphRun {
       let p = this.positions[index];
       let b = glyph.bbox;
 
-      bbox.addPoint(b.minX + x + p.xOffset, b.minY + y + p.yOffset);
-      bbox.addPoint(b.maxX + x + p.xOffset, b.maxY + y + p.yOffset);
+      // A blank glyph, such as a space, has no outline and so adds no ink.
+      // Its advance still moves the pen, but its empty box must not pull the
+      // run's box back to the origin.
+      if (b.minX !== 0 || b.minY !== 0 || b.maxX !== 0 || b.maxY !== 0) {
+        bbox.addPoint(b.minX + x + p.xOffset, b.minY + y + p.yOffset);
+        bbox.addPoint(b.maxX + x + p.xOffset, b.maxY + y + p.yOffset);
+      }
 
       x += p.xAdvance;
       y += p.yAdvance;

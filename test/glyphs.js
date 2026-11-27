@@ -123,6 +123,66 @@ describe('glyphs', function () {
       assert.equal(r.bbox.maxY, 1567);
     });
 
+    describe('a line of an em space and an em dash', function () {
+      // The space is blank, so its outline is empty, but its advance still
+      // moves the dash to start at 2048. Neither advance comes from the other
+      // glyph's outline: the dash's ink is 1884 wide, not 2048.
+      let line = () => font.layout(' —');
+
+      it('advances the blank by the em width, without an outline', function () {
+        let [space] = line().glyphs;
+        assert.equal(space.name, 'uni2003');
+        assert.equal(space.advanceWidth, 2048);
+        assert.equal(space.path.commands.length, 0);
+        assert.deepEqual(
+          [space.bbox.minX, space.bbox.minY, space.bbox.maxX, space.bbox.maxY],
+          [0, 0, 0, 0],
+        );
+      });
+
+      it('keeps both advances, so the line ends at 4096', function () {
+        let r = line();
+        assert.deepEqual(
+          r.positions.map((p) => p.xAdvance),
+          [2048, 2048],
+        );
+        assert.equal(r.advanceWidth, 4096);
+      });
+
+      it('starts the dash at the blank advance, with its local ink at 82', function () {
+        let [, dash] = line().glyphs;
+        assert.equal(dash.advanceWidth, 2048);
+        assert.equal(dash.path.toSVG(), 'M82 473L82 625L1966 625L1966 473Z');
+        assert.deepEqual(
+          [dash.bbox.minX, dash.bbox.minY, dash.bbox.maxX, dash.bbox.maxY],
+          [82, 473, 1966, 625],
+        );
+      });
+
+      it('measures the ink from the blank advance, not from the line edge', function () {
+        // The dash's glyph origin is 0, so its ink starts at 2130, not at 82.
+        // 1884 is the ink width, not the advance, and the blank is not 1884.
+        assert.deepEqual(
+          [
+            line().bbox.minX,
+            line().bbox.minY,
+            line().bbox.maxX,
+            line().bbox.maxY,
+          ],
+          [2130, 473, 4014, 625],
+        );
+      });
+
+      it('draws the same dash from 0 when the blank is dropped', function () {
+        let r = font.layout('—');
+        assert.equal(r.advanceWidth, 2048);
+        assert.deepEqual(
+          [r.bbox.minX, r.bbox.minY, r.bbox.maxX, r.bbox.maxY],
+          [82, 473, 1966, 625],
+        );
+      });
+    });
+
     it('should get the advance width', function () {
       let glyph = font.getGlyph(39);
       return assert.equal(glyph.advanceWidth | 0, 1493);
